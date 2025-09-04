@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calculadora de Nota • Previsão de Exame</title>
+  <style>
+    :root{
+      --violet: darkviolet; /* header e footer */
+      --bg: #e6e6fa;       /* body */
+      --card: #ffffff;
+      --text: #1d1d1f;
+      --muted: #555;
+      --radius: 18px;
+    }
+    html, body{ height:100%; }
+    body{
+      margin:0; background:var(--bg); color:var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial;
+      line-height:1.45; font-size:18px;
+      display:flex; flex-direction:column;
+    }
+    header{
+      background: var(--violet); color: #fff;
+      position: sticky; top: 0; z-index: 20;
+    }
+    .nav{ max-width: 1100px; margin: 0 auto; padding: 14px 16px; display:flex; align-items:center; gap:14px; }
+    .brand{ display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.2px; }
+    .brand img{ width:140px; height:auto; object-fit:contain; display:block; }
+    .brand .title{ font-size: 1.05rem; }
+
+    main{ flex:1; display:flex; }
+    .container{ max-width: 1100px; margin: 24px auto; padding: 0 16px; width:100%; }
+
+    .card{ background:var(--card); border-radius:var(--radius); box-shadow: 0 6px 20px rgba(0,0,0,.08);
+           padding: 20px; }
+
+    h1{ font-size: clamp(1.25rem, 2vw + .6rem, 1.8rem); margin: 6px 0 14px; }
+    h2{ font-size: clamp(1.05rem, 1.2vw + .6rem, 1.4rem); margin: 20px 0 8px; }
+    p, label{ font-size: 1rem; }
+
+    .row{ display:grid; grid-template-columns: 1fr; gap:12px; }
+    @media (min-width: 700px){
+      .row{ grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .field{ display:flex; flex-direction:column; gap:6px; }
+    .field input[type="number"], select{
+      border:1px solid #ccc; border-radius:12px; padding:12px 14px; font-size:1rem; background:#fff;
+    }
+    .field input[type="range"]{ width:100%; }
+
+    .periods{ display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap:10px; margin-top:10px; }
+    .chip{ background:#f3f0ff; border:1px solid #e5dbff; border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+
+    .results{ display:grid; grid-template-columns: 1fr; gap:12px; margin-top: 14px; }
+    @media (min-width: 900px){ .results{ grid-template-columns: repeat(3, 1fr);} }
+
+    .stat{
+      background:#faf9ff; border:1px solid #ebe7ff; border-radius:14px; padding:14px; min-height:84px;
+      display:flex; flex-direction:column; justify-content:center; gap:4px;
+    }
+    .stat .k{ font-weight:700; font-size:1.6rem; }
+    .muted{ color:var(--muted); font-size:.95rem; }
+
+    .callout{ border-left: 6px solid var(--violet); background:#f6efff; padding:12px 14px; border-radius: 10px; }
+
+    footer{ background: var(--violet); color:#fff; }
+    footer .inner{ max-width:1100px; margin:0 auto; padding:14px 16px; font-size:.95rem; display:flex; justify-content:center; align-items:center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" aria-label="Página inicial">
+        <img
+          id="logo"
+          src="https://ifrs.edu.br/riogrande/wp-content/uploads/sites/16/2022/02/Logo-Campus-Rio-Grande_horizontal.png"
+          alt="Logo IFRS Campus Rio Grande"
+        />
+        <span class="title">Calculadora de Nota · Previsão de Exame</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="card" role="region" aria-labelledby="titulo">
+        <h1 id="titulo">Previsão de Nota do Exame (modelo IFRS)</h1>
+        <p class="note">Preencha as notas dos períodos. A média do período (MS) vale <strong>60%</strong> e o Exame Final (EF) vale <strong>40%</strong> da Média Final (MF). O cálculo segue <em>MF = 0,6·MS + 0,4·EF</em>. Meta de aprovação: <strong>MF ≥ 5,0</strong>.</p>
+
+        <div class="row" style="margin-top:10px;">
+          <div class="field">
+            <label for="qtd">Quantidade de períodos</label>
+            <select id="qtd" aria-describedby="qtdHelp">
+              <option value="4" selected>4 bimestres</option>
+              <option value="3">3 trimestres</option>
+              <option value="2">2 bimestres</option>
+            </select>
+            <span id="qtdHelp" class="muted">Muda a quantidade de campos de nota exibidos.</span>
+          </div>
+          <div class="field">
+            <label for="alvo">Meta de MF (opcional)</label>
+            <input id="alvo" type="number" min="0" max="10" step="0.1" value="5.0" />
+            <span class="muted">Padrão 5,0. Altere se sua escola usar outro corte.</span>
+          </div>
+        </div>
+
+        <h2>Notas dos períodos</h2>
+        <div id="periods" class="periods" aria-live="polite"></div>
+
+        <div class="row" style="margin-top:14px;">
+          <div class="field">
+            <label for="ef">Simular nota do exame (EF)</label>
+            <input id="ef" type="range" min="0" max="10" step="0.1" value="5" oninput="document.getElementById('efOut').textContent = Number(this.value).toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1}); recalc();"/>
+            <div class="muted">EF: <strong><span id="efOut">5,0</span></strong></div>
+          </div>
+        </div>
+
+        <h2>Resultados</h2>
+        <div class="results">
+          <div class="stat" aria-live="polite">
+            <div class="muted">Média dos períodos (MS)</div>
+            <div class="k" id="ms">0,0</div>
+          </div>
+          <div class="stat" aria-live="polite">
+            <div class="muted">Nota de exame necessária (EF) para atingir a meta</div>
+            <div class="k" id="efNec">–</div>
+          </div>
+          <div class="stat" aria-live="polite">
+            <div class="muted">Média final (MF) com a EF simulada</div>
+            <div class="k" id="mf">0,0</div>
+          </div>
+        </div>
+
+        <div id="mensagens" class="callout" style="margin-top:14px;" aria-live="polite"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="inner">
+      <span>© 2025 • Projeto acadêmico</span>
+    </div>
+  </footer>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const periodsWrap = $('#periods');
+
+    const state = {
+      qtd: 4,
+      notas: [],
+      alvo: 5.0,
+      efSim: 5.0,
+    };
+
+    function buildPeriodInputs(){
+      periodsWrap.innerHTML = '';
+      state.notas = Array(state.qtd).fill(null);
+      for(let i=0;i<state.qtd;i++){
+        const chip = document.createElement('div');
+        chip.className = 'chip';
+        const id = 'p'+(i+1);
+        chip.innerHTML = `
+          <label for="${id}">Período ${i+1}</label>
+          <input id="${id}" type="number" min="0" max="10" step="0.1" placeholder="0 a 10" inputmode="decimal" aria-label="Nota do período ${i+1}">
+        `;
+        const input = chip.querySelector('input');
+        input.addEventListener('input', () => { recalc(); });
+        periodsWrap.appendChild(chip);
+      }
+      recalc();
+    }
+
+    function getNotas(){
+      const inputs = periodsWrap.querySelectorAll('input[type="number"]');
+      const valores = [];
+      inputs.forEach(inp => {
+        const v = inp.value.trim();
+        if(v !== ''){
+          const n = Number(v.replace(',', '.'));
+          if(!isNaN(n)) valores.push(Math.max(0, Math.min(10, n)));
+        }
+      });
+      return valores;
+    }
+
+    function recalc(){
+      state.alvo = Number($('#alvo').value) || 5;
+      state.efSim = Number($('#ef').value) || 0;
+
+      const notas = getNotas();
+      const count = notas.length;
+      let ms = 0;
+      if(count>0){ ms = notas.reduce((a,b)=>a+b,0) / count; }
+
+      const mfSim = 0.6*ms + 0.4*state.efSim;
+      const efNec = (state.alvo - 0.6*ms) / 0.4;
+
+      $('#ms').textContent = ms.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1});
+      $('#mf').textContent = Math.max(0, Math.min(10, mfSim)).toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1});
+
+      let efNecText = '–';
+      if(count>0){
+        if(efNec <= 0) efNecText = '0,0';
+        else if(efNec >= 10) efNecText = '≥ 10,0';
+        else efNecText = efNec.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1});
+      }
+      $('#efNec').textContent = efNecText;
+
+      const msgs = [];
+      if(count === 0){
+        msgs.push('Preencha pelo menos uma nota para calcular.');
+      } else {
+        if(ms >= 7){
+          msgs.push('✅ Média dos períodos (MS) ≥ 7,0 → Aprovado(a) por média. Exame não é necessário.');
+        } else {
+          if(efNec > 10){
+            const mfCom10 = (0.6*ms + 0.4*10).toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1});
+            msgs.push(`⚠️ Mesmo com 10,0 no exame, a MF seria ${mfCom10} e não alcança a meta de ${state.alvo.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1})}.`);
+          } else if(efNec <= 0){
+            msgs.push('🎉 Sua média atual já atinge a meta definida.');
+          } else {
+            msgs.push(`📌 Para atingir MF = ${state.alvo.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1})}, você precisa de EF ≈ ${efNecText}.`);
+          }
+        }
+        msgs.push(`🧮 Com EF simulada de ${state.efSim.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1})}, a MF fica ${Math.max(0, Math.min(10, mfSim)).toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1})}.`);
+      }
+      $('#mensagens').innerHTML = msgs.map(m=>`<div>${m}</div>`).join('');
+    }
+
+    $('#qtd').addEventListener('change', (e)=>{ state.qtd = Number(e.target.value); buildPeriodInputs(); });
+    $('#alvo').addEventListener('input', recalc);
+
+    buildPeriodInputs();
+  </script>
+</body>
+</html>
